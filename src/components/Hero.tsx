@@ -15,13 +15,13 @@ export default function Hero() {
       <div className="relative mx-auto max-w-6xl px-6 pt-24 pb-20 sm:pt-32 sm:pb-28">
         <div className="flex flex-col-reverse items-center gap-10 sm:flex-row sm:items-center sm:justify-between sm:gap-12">
           <Reveal className="max-w-2xl">
-            <div
-              className="-m-10 p-10 sm:-m-14 sm:p-14"
-              style={{
-                background:
-                  'radial-gradient(ellipse farthest-corner at center, rgb(0 0 0) 0%, rgb(0 0 0) 60%, transparent 100%)',
-              }}
-            >
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bg-bg"
+                style={{ inset: '10px 40px', filter: 'blur(50px)' }}
+              />
+
               <p className="font-mono text-sm text-accent mb-5">
                 $ whoami <span className="text-muted">— robotics + software</span>
               </p>

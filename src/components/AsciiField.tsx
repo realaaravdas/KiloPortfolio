@@ -61,7 +61,7 @@ function buildGrid(width: number, height: number): Grid {
       const r2 = nx * nx + ny * ny
 
       let baseChar = FILLER_CHAR
-      let baseAlpha = 0.035
+      let baseAlpha = 0.008
 
       if (r2 <= 1) {
         const nz = Math.sqrt(1 - r2)
@@ -70,7 +70,7 @@ function buildGrid(width: number, height: number): Grid {
         const char = RAMP[rampIndex]
         if (char !== ' ') {
           baseChar = char
-          baseAlpha = 0.12 + brightness * 0.78
+          baseAlpha = 0.07 + brightness * 0.5
         }
       }
 
