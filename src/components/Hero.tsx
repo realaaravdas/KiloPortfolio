@@ -13,15 +13,15 @@ export default function Hero() {
       <div className="pointer-events-none absolute -top-32 left-1/2 h-96 w-[42rem] -translate-x-1/2 rounded-full bg-accent/10 blur-[130px]" />
 
       <div className="relative mx-auto max-w-6xl px-6 pt-24 pb-20 sm:pt-32 sm:pb-28">
-        <div className="flex flex-col-reverse items-center gap-10 sm:flex-row sm:items-center sm:justify-between sm:gap-12">
-          <Reveal className="max-w-2xl">
-            <div className="relative">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute bg-bg"
-                style={{ inset: '10px 40px', filter: 'blur(50px)' }}
-              />
+        <div className="relative">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-full max-w-2xl rounded-[2rem]"
+            style={{ backgroundColor: 'var(--color-bg)' }}
+          />
 
+          <div className="flex flex-col-reverse items-center gap-10 sm:flex-row sm:items-center sm:justify-between sm:gap-12">
+            <Reveal className="max-w-2xl">
               <p className="font-mono text-sm text-accent mb-5">
                 $ whoami <span className="text-muted">— robotics + software</span>
               </p>
@@ -34,36 +34,36 @@ export default function Hero() {
               <p className="mt-6 max-w-2xl text-muted text-base sm:text-lg leading-relaxed">
                 {profile.summary}
               </p>
-            </div>
-          </Reveal>
+            </Reveal>
 
-          <Reveal delay={80} className="shrink-0">
-            <div
-              data-cursor-hover
-              className="h-36 w-36 sm:h-48 sm:w-48 lg:h-56 lg:w-56 rounded-full overflow-hidden border-2 border-accent/40 shadow-[0_0_60px_var(--color-accent-soft)]"
-            >
-              <img
-                src={profilePhoto}
-                alt="Aarav Das"
-                className="h-full w-full object-cover"
-                width={700}
-                height={700}
-              />
-            </div>
+            <Reveal delay={80} className="shrink-0">
+              <div
+                data-cursor-hover
+                className="h-36 w-36 sm:h-48 sm:w-48 lg:h-56 lg:w-56 rounded-full overflow-hidden border-2 border-accent/40 shadow-[0_0_60px_var(--color-accent-soft)]"
+              >
+                <img
+                  src={profilePhoto}
+                  alt="Aarav Das"
+                  className="h-full w-full object-cover"
+                  width={700}
+                  height={700}
+                />
+              </div>
+            </Reveal>
+          </div>
+
+          <Reveal delay={180} className="mt-9 flex flex-wrap items-center gap-4">
+            <CtaLink href="#projects" icon={ArrowDown} solid>
+              View my work
+            </CtaLink>
+            <CtaLink href={`mailto:${profile.email}`} icon={Mail}>
+              Get in touch
+            </CtaLink>
+            <CtaLink href={profile.github} icon={GithubIcon}>
+              GitHub
+            </CtaLink>
           </Reveal>
         </div>
-
-        <Reveal delay={180} className="mt-9 flex flex-wrap items-center gap-4">
-          <CtaLink href="#projects" icon={ArrowDown} solid>
-            View my work
-          </CtaLink>
-          <CtaLink href={`mailto:${profile.email}`} icon={Mail}>
-            Get in touch
-          </CtaLink>
-          <CtaLink href={profile.github} icon={GithubIcon}>
-            GitHub
-          </CtaLink>
-        </Reveal>
 
         <Reveal
           delay={280}
