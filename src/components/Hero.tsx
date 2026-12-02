@@ -10,24 +10,31 @@ export default function Hero() {
   return (
     <section id="top" className="relative overflow-hidden bg-grid">
       <AsciiField />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-bg from-0% via-bg via-60% to-transparent to-85%" />
       <div className="pointer-events-none absolute -top-32 left-1/2 h-96 w-[42rem] -translate-x-1/2 rounded-full bg-accent/10 blur-[130px]" />
 
       <div className="relative mx-auto max-w-6xl px-6 pt-24 pb-20 sm:pt-32 sm:pb-28">
         <div className="flex flex-col-reverse items-center gap-10 sm:flex-row sm:items-center sm:justify-between sm:gap-12">
           <Reveal className="max-w-2xl">
-            <p className="font-mono text-sm text-accent mb-5">
-              $ whoami <span className="text-muted">— robotics + software</span>
-            </p>
+            <div
+              className="-m-10 p-10 sm:-m-14 sm:p-14"
+              style={{
+                background:
+                  'radial-gradient(ellipse 85% 75% at 35% 50%, rgb(0 0 0) 0%, rgb(0 0 0) 50%, transparent 85%)',
+              }}
+            >
+              <p className="font-mono text-sm text-accent mb-5">
+                $ whoami <span className="text-muted">— robotics + software</span>
+              </p>
 
-            <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.05] text-ink">
-              {profile.name}
-            </h1>
-            <p className="mt-4 font-display text-xl sm:text-2xl text-accent">{profile.role}</p>
+              <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.05] text-ink">
+                {profile.name}
+              </h1>
+              <p className="mt-4 font-display text-xl sm:text-2xl text-accent">{profile.role}</p>
 
-            <p className="mt-6 max-w-2xl text-muted text-base sm:text-lg leading-relaxed">
-              {profile.summary}
-            </p>
+              <p className="mt-6 max-w-2xl text-muted text-base sm:text-lg leading-relaxed">
+                {profile.summary}
+              </p>
+            </div>
           </Reveal>
 
           <Reveal delay={80} className="shrink-0">
