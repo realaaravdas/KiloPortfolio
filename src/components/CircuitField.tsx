@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react'
 
-// A handful of decorative traces wander through the hero section, mostly
-// dormant. Wherever the cursor passes near one, it bulges and glows toward
-// the cursor — the trace doesn't move to the cursor, it leans toward it —
-// then eases back to its resting shape once the cursor moves away.
-const PATH_COUNT = 4
-const SAMPLES_PER_SEGMENT = 18
+// A few hexagonal spider webs — six straight spokes radiating from a
+// center, crossed by nested hexagon rings — sit mostly dormant in the
+// hero section. Wherever the cursor passes near a strand, it bulges and
+// glows toward the cursor — the strand doesn't move to the cursor, it
+// leans toward it — then eases back to its resting shape once the cursor
+// moves away.
+const WEB_COUNT = 3
+const SPOKE_COUNT = 6
+const RING_COUNT = 5
+const SAMPLES_PER_EDGE = 12
 const INFLUENCE_RADIUS = 260
 const MAX_BULGE = 70
 const SPRING_RATE = 9 // higher = snappier response to the cursor
@@ -22,49 +26,58 @@ type TracePoint = {
 
 type Trace = { points: TracePoint[] }
 
-function catmullRom(p0: Vec, p1: Vec, p2: Vec, p3: Vec, t: number): Vec {
-  const t2 = t * t
-  const t3 = t2 * t
-  return {
-    x:
-      0.5 *
-      (2 * p1.x +
-        (-p0.x + p2.x) * t +
-        (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
-        (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
-    y:
-      0.5 *
-      (2 * p1.y +
-        (-p0.y + p2.y) * t +
-        (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
-        (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
-  }
+function lerp(a: Vec, b: Vec, t: number): Vec {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+}
+
+// Subdivides the straight segment a->b into evenly-spaced points (inclusive
+// of a, exclusive of b, so consecutive edges share exactly one point).
+function subdivide(a: Vec, b: Vec, samples: number): Vec[] {
+  const pts: Vec[] = []
+  for (let i = 0; i < samples; i++) pts.push(lerp(a, b, i / samples))
+  return pts
 }
 
 function buildTraces(width: number, height: number): Trace[] {
   const traces: Trace[] = []
+  const toPoints = (verts: Vec[]) => ({
+    points: verts.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })),
+  })
 
-  for (let i = 0; i < PATH_COUNT; i++) {
-    const controlCount = 4 + Math.floor(Math.random() * 2)
-    const controls: Vec[] = []
-    for (let c = 0; c < controlCount; c++) {
-      controls.push({
-        x: width * (0.05 + Math.random() * 0.75),
-        y: (height * (c + Math.random() * 0.6)) / (controlCount - 1 || 1),
-      })
+  for (let w = 0; w < WEB_COUNT; w++) {
+    const center: Vec = { x: width * (0.08 + Math.random() * 0.78), y: height * (0.1 + Math.random() * 0.75) }
+    const maxRadius = Math.min(width, height) * (0.14 + Math.random() * 0.12)
+    const rotation = Math.random() * Math.PI * 2
+
+    const angle = (spoke: number) => rotation + (spoke / SPOKE_COUNT) * Math.PI * 2
+    const nodeAt = (spoke: number, ring: number): Vec => {
+      const r = ((ring + 1) / RING_COUNT) * maxRadius
+      const a = angle(spoke)
+      return { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r }
     }
 
-    const padded = [controls[0], ...controls, controls[controls.length - 1]]
-    const basePoints: Vec[] = []
-    for (let s = 0; s < padded.length - 3; s++) {
-      for (let j = 0; j < SAMPLES_PER_SEGMENT; j++) {
-        basePoints.push(catmullRom(padded[s], padded[s + 1], padded[s + 2], padded[s + 3], j / SAMPLES_PER_SEGMENT))
+    // Spokes: straight lines from the center out through every ring.
+    for (let s = 0; s < SPOKE_COUNT; s++) {
+      const verts: Vec[] = []
+      let prev = center
+      for (let k = 0; k < RING_COUNT; k++) {
+        const next = nodeAt(s, k)
+        verts.push(...subdivide(prev, next, SAMPLES_PER_EDGE))
+        prev = next
       }
+      verts.push(prev)
+      traces.push(toPoints(verts))
     }
 
-    traces.push({
-      points: basePoints.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })),
-    })
+    // Rings: closed hexagon loops connecting same-radius points across spokes.
+    for (let k = 0; k < RING_COUNT; k++) {
+      const verts: Vec[] = []
+      for (let s = 0; s < SPOKE_COUNT; s++) {
+        verts.push(...subdivide(nodeAt(s, k), nodeAt((s + 1) % SPOKE_COUNT, k), SAMPLES_PER_EDGE))
+      }
+      verts.push(nodeAt(0, k))
+      traces.push(toPoints(verts))
+    }
   }
 
   return traces
