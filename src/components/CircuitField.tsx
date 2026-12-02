@@ -1,24 +1,19 @@
 import { useEffect, useRef } from 'react'
 
-// A field of hexagonal "tesseract" motifs — an outer hexagon and a
-// smaller, rotated inner hexagon joined corner-to-corner, the same way a
-// hypercube is drawn as two cubes connected by their vertices — scattered
-// across the whole hero section, mostly dormant. Each motif is jittered
-// and rotated independently and some connectors are left out, so it reads
-// as loose and abstract rather than a rigid grid. Wherever the cursor
-// passes near a strand, it bulges and glows toward the cursor — the
-// strand doesn't move to the cursor, it leans toward it — then eases back
-// to its resting shape once the cursor moves away.
-const MOTIF_SPACING = 230
-const OUTER_RADIUS = 80
-const INNER_RADIUS = 34
-const INNER_ROTATION = Math.PI / 6 // 30°, the classic nested-cube offset
-const CENTER_JITTER = 0.3 // fraction of spacing a motif may drift off-grid
-const MOTIF_SKIP_PROBABILITY = 0.22
-const CONNECTOR_KEEP_PROBABILITY = 0.7
-const SAMPLES_PER_EDGE = 12
-const INFLUENCE_RADIUS = 260
-const MAX_BULGE = 70
+// A dense hexagonal mesh covers the entire hero section, mostly dormant.
+// It's one connected field of edges (not isolated hexagon outlines), so a
+// shared corner can nudge toward the cursor without any single cell
+// popping out into a spiky star — the whole mesh flexes gently instead.
+// Corners are nudged off their ideal grid position so it reads as a loose
+// field rather than a rigid honeycomb. Wherever the cursor passes near a
+// strand, it glows and leans toward it, then eases back once the cursor
+// moves away.
+const HEX_SIZE = 46 // center-to-corner radius — small, so the field reads as dense
+const CORNER_JITTER = 0.1 // fraction of HEX_SIZE a corner may drift
+const EDGE_KEEP_PROBABILITY = 0.82
+const SAMPLES_PER_EDGE = 10
+const INFLUENCE_RADIUS = 200
+const MAX_BULGE = 16 // kept small so a hex visibly flexes without breaking into a star
 const SPRING_RATE = 9 // higher = snappier response to the cursor
 
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
@@ -45,49 +40,58 @@ function subdivide(a: Vec, b: Vec, samples: number): Vec[] {
   return pts
 }
 
-// Flat-top hex grid, used only to space out motif centers (not drawn
-// itself): columns step 1.5*spacing, rows step sqrt(3)*spacing, with odd
-// columns dropped half a row to interlock.
-const GRID_DX = MOTIF_SPACING * 1.5
-const GRID_DY = MOTIF_SPACING * Math.sqrt(3)
+// Flat-top hex grid: columns step 1.5*size horizontally, sqrt(3)*size
+// vertically, with odd columns dropped half a row to interlock.
+const HEX_DX = HEX_SIZE * 1.5
+const HEX_DY = HEX_SIZE * Math.sqrt(3)
 
-function hexVertex(center: Vec, radius: number, rotation: number, i: number): Vec {
-  const angle = rotation + (Math.PI / 3) * i
-  return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius }
+function hexCenter(col: number, row: number): Vec {
+  return { x: col * HEX_DX, y: row * HEX_DY + (col % 2 !== 0 ? HEX_DY / 2 : 0) }
 }
 
-function addEdge(traces: Trace[], a: Vec, b: Vec) {
-  const pts = subdivide(a, b, SAMPLES_PER_EDGE)
-  pts.push(b)
-  traces.push({ points: pts.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })) })
+function hexCorner(center: Vec, i: number): Vec {
+  const angle = (Math.PI / 3) * i + Math.PI / 6
+  return { x: center.x + Math.cos(angle) * HEX_SIZE, y: center.y + Math.sin(angle) * HEX_SIZE }
 }
 
 function buildTraces(width: number, height: number): Trace[] {
   const traces: Trace[] = []
 
-  const cols = Math.ceil(width / GRID_DX) + 2
-  const rows = Math.ceil(height / GRID_DY) + 2
+  // Shared corners are jittered once and reused by every hex touching
+  // them, so neighboring cells still line up after the nudge — this is
+  // what keeps it one connected mesh instead of separate broken cells.
+  const corners = new Map<string, Vec>()
+  function jitteredCorner(center: Vec, i: number): Vec {
+    const ideal = hexCorner(center, i)
+    const key = `${Math.round(ideal.x * 2)}:${Math.round(ideal.y * 2)}`
+    const existing = corners.get(key)
+    if (existing) return existing
+    const jitter = HEX_SIZE * CORNER_JITTER
+    const jittered = { x: ideal.x + (Math.random() * 2 - 1) * jitter, y: ideal.y + (Math.random() * 2 - 1) * jitter }
+    corners.set(key, jittered)
+    return jittered
+  }
+
+  const cols = Math.ceil(width / HEX_DX) + 2
+  const rows = Math.ceil(height / HEX_DY) + 2
+  const seenEdges = new Set<string>()
 
   for (let col = -1; col <= cols; col++) {
     for (let row = -1; row <= rows; row++) {
-      if (Math.random() < MOTIF_SKIP_PROBABILITY) continue
-
-      const gridX = col * GRID_DX
-      const gridY = row * GRID_DY + (col % 2 !== 0 ? GRID_DY / 2 : 0)
-      const jitter = MOTIF_SPACING * CENTER_JITTER
-      const center: Vec = {
-        x: gridX + (Math.random() * 2 - 1) * jitter,
-        y: gridY + (Math.random() * 2 - 1) * jitter,
-      }
-      const rotation = Math.random() * Math.PI * 2
-
-      const outer = Array.from({ length: 6 }, (_, i) => hexVertex(center, OUTER_RADIUS, rotation, i))
-      const inner = Array.from({ length: 6 }, (_, i) => hexVertex(center, INNER_RADIUS, rotation + INNER_ROTATION, i))
+      const center = hexCenter(col, row)
+      const verts = Array.from({ length: 6 }, (_, i) => jitteredCorner(center, i))
 
       for (let i = 0; i < 6; i++) {
-        addEdge(traces, outer[i], outer[(i + 1) % 6])
-        addEdge(traces, inner[i], inner[(i + 1) % 6])
-        if (Math.random() < CONNECTOR_KEEP_PROBABILITY) addEdge(traces, outer[i], inner[i])
+        const a = verts[i]
+        const b = verts[(i + 1) % 6]
+        const key = a.x < b.x || (a.x === b.x && a.y < b.y) ? `${a.x},${a.y}|${b.x},${b.y}` : `${b.x},${b.y}|${a.x},${a.y}`
+        if (seenEdges.has(key)) continue
+        seenEdges.add(key)
+        if (Math.random() > EDGE_KEEP_PROBABILITY) continue
+
+        const pts = subdivide(a, b, SAMPLES_PER_EDGE)
+        pts.push(b)
+        traces.push({ points: pts.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })) })
       }
     }
   }
