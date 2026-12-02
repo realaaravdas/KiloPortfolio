@@ -61,7 +61,7 @@ function buildGrid(width: number, height: number): Grid {
       const r2 = nx * nx + ny * ny
 
       let baseChar = FILLER_CHAR
-      let baseAlpha = 0.07
+      let baseAlpha = 0.035
 
       if (r2 <= 1) {
         const nz = Math.sqrt(1 - r2)

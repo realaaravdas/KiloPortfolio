@@ -19,7 +19,7 @@ export default function Hero() {
               className="-m-10 p-10 sm:-m-14 sm:p-14"
               style={{
                 background:
-                  'radial-gradient(ellipse 85% 75% at 35% 50%, rgb(0 0 0) 0%, rgb(0 0 0) 50%, transparent 85%)',
+                  'radial-gradient(ellipse farthest-corner at center, rgb(0 0 0) 0%, rgb(0 0 0) 60%, transparent 100%)',
               }}
             >
               <p className="font-mono text-sm text-accent mb-5">
