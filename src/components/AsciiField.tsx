@@ -3,11 +3,9 @@ import { useEffect, useRef } from 'react'
 // A field of monospace characters fills the hero section — a faint "+"
 // halftone everywhere, with a shaded sphere rendered into it purely by
 // picking a denser or sparser character per cell from a brightness ramp,
-// the same technique classic ASCII-art renders use. The cursor acts like
-// a wormhole: nearby characters stream straight toward it in radial
-// streaks, brightening as they go, with a small solid void at the very
-// center swallowing whatever gets pulled too close — then everything
-// eases back once the cursor moves away.
+// the same technique classic ASCII-art renders use. Characters never move —
+// the cursor just carries a small solid void with a comet-like glow that
+// brightens nearby characters and fades out behind it as it travels.
 const CELL_W = 11
 const CELL_H = 18
 const FILLER_CHAR = '+'
@@ -15,10 +13,8 @@ const RAMP = ' .:-=+*%@#' // dimmest to densest
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
 const GLOW_COLOR = '255 255 255'
 const INFLUENCE_RADIUS = 120
-const PULL_STRENGTH = 0.85 // fraction of a point's distance to the cursor it gets pulled in by, at most
 const SPRING_RATE = 9 // higher = snappier response to the cursor
 const EVENT_HORIZON_RADIUS = 16
-const TRAIL_STEPS = [0.35, 0.65] // fractions along the pull path drawn as a fading streak
 
 type Cell = {
   col: number
@@ -30,11 +26,7 @@ type Cell = {
 }
 
 type ActiveCell = Cell & {
-  dx: number
-  dy: number
   glow: number
-  targetDX: number
-  targetDY: number
   targetGlow: number
 }
 
@@ -45,8 +37,10 @@ function buildGrid(width: number, height: number): Grid {
   const rows = Math.ceil(height / CELL_H)
 
   // Sphere placed off to one side, echoing the reference's asymmetric layout.
+  // The light comes from the upper-left, so the bright spot sits up and left
+  // of center — shift the center down so that spot lands on the photo.
   const centerX = width * 0.83
-  const centerY = height * 0.34
+  const centerY = height * 0.58
   const radius = Math.min(width, height) * 0.36
 
   const light = { x: -0.5, y: -0.6, z: 0.7 }
@@ -200,20 +194,11 @@ export default function AsciiField() {
             const key = `${r}:${c}`
             let entry = active.get(key)
             if (!entry) {
-              entry = { ...cell, dx: 0, dy: 0, glow: 0, targetDX: 0, targetDY: 0, targetGlow: 0 }
+              entry = { ...cell, glow: 0, targetGlow: 0 }
               active.set(key, entry)
             }
 
-            // Wormhole pull: shrink the cell's offset from the cursor straight
-            // toward it — a radial streak inward, no rotation.
-            const falloff = Math.pow(1 - dist / INFLUENCE_RADIUS, 2)
-            const shrink = 1 - PULL_STRENGTH * falloff
-            const warpedX = mouse.x + rx * shrink
-            const warpedY = mouse.y + ry * shrink
-
-            entry.targetDX = warpedX - cell.x
-            entry.targetDY = warpedY - cell.y
-            entry.targetGlow = falloff
+            entry.targetGlow = Math.pow(1 - dist / INFLUENCE_RADIUS, 2)
           }
         }
       }
@@ -223,46 +208,27 @@ export default function AsciiField() {
 
       const springT = 1 - Math.exp(-SPRING_RATE * dt)
       for (const [key, cell] of active) {
-        cell.dx += (cell.targetDX - cell.dx) * springT
-        cell.dy += (cell.targetDY - cell.dy) * springT
         cell.glow += (cell.targetGlow - cell.glow) * springT
-        cell.targetDX = 0
-        cell.targetDY = 0
         cell.targetGlow = 0
 
-        if (cell.glow < 0.01 && Math.hypot(cell.dx, cell.dy) < 0.3) {
+        if (cell.glow < 0.01) {
           active.delete(key)
           continue
         }
 
-        // Erase this cell's dormant glyph before drawing it warped elsewhere.
-        ctx!.clearRect(cell.x - CELL_W / 2, cell.y - CELL_H / 2, CELL_W, CELL_H)
-
-        const warpedX = cell.x + cell.dx
-        const warpedY = cell.y + cell.dy
-        // Anything pulled inside the void gets swallowed, not drawn — the
-        // void itself must stay perfectly black, with nothing peeking out.
-        const swallowed = mouse !== null && Math.hypot(warpedX - mouse.x, warpedY - mouse.y) < EVENT_HORIZON_RADIUS
+        // Characters inside the void get swallowed, not drawn — it must stay
+        // perfectly black, with nothing peeking out.
+        const swallowed = mouse !== null && Math.hypot(cell.x - mouse.x, cell.y - mouse.y) < EVENT_HORIZON_RADIUS
         if (swallowed) continue
+
+        // Erase the dormant glyph before redrawing it brighter.
+        ctx!.clearRect(cell.x - CELL_W / 2, cell.y - CELL_H / 2, CELL_W, CELL_H)
 
         const glow = Math.min(1, cell.glow)
         const color = mixColor(TRACE_COLOR, GLOW_COLOR, glow * 0.7)
         const alpha = Math.min(1, cell.baseAlpha + glow * 0.6)
         ctx!.fillStyle = `rgb(${color} / ${Math.round(alpha * 100)}%)`
-        ctx!.fillText(cell.baseChar, warpedX, warpedY)
-
-        // A fading streak back along the pull path sells the "sucked in" motion,
-        // but only the part of it that's still outside the void.
-        if (glow > 0.08) {
-          for (const t of TRAIL_STEPS) {
-            const trailX = cell.x + cell.dx * t
-            const trailY = cell.y + cell.dy * t
-            if (mouse !== null && Math.hypot(trailX - mouse.x, trailY - mouse.y) < EVENT_HORIZON_RADIUS) continue
-            const trailAlpha = alpha * (1 - t) * 0.5
-            ctx!.fillStyle = `rgb(${color} / ${Math.round(trailAlpha * 100)}%)`
-            ctx!.fillText(cell.baseChar, trailX, trailY)
-          }
-        }
+        ctx!.fillText(cell.baseChar, cell.x, cell.y)
       }
 
       if (mouse) {
