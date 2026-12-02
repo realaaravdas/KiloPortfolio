@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 
-// A field of monospace characters fills the hero section — a faint "+"
-// halftone everywhere, with a shaded sphere rendered into it purely by
+// A static field of monospace characters fills the hero section — a faint
+// "+" halftone everywhere, with a shaded sphere rendered into it purely by
 // picking a denser or sparser character per cell from a brightness ramp,
-// the same technique classic ASCII-art renders use. Characters never move —
-// the cursor just carries a small solid void with a comet-like glow that
-// brightens nearby characters and fades out behind it as it travels.
+// the same technique classic ASCII-art renders use. The field itself holds
+// still, but characters near the cursor brighten into a comet-like glow
+// (with a small solid void right at the point) that trails off after the
+// cursor moves on.
 const CELL_W = 11
 const CELL_H = 18
 const FILLER_CHAR = '+'
@@ -37,10 +38,8 @@ function buildGrid(width: number, height: number): Grid {
   const rows = Math.ceil(height / CELL_H)
 
   // Sphere placed off to one side, echoing the reference's asymmetric layout.
-  // The light comes from the upper-left, so the bright spot sits up and left
-  // of center — shift the center down so that spot lands on the photo.
   const centerX = width * 0.83
-  const centerY = height * 0.58
+  const centerY = height * 0.34
   const radius = Math.min(width, height) * 0.36
 
   const light = { x: -0.5, y: -0.6, z: 0.7 }
@@ -61,7 +60,7 @@ function buildGrid(width: number, height: number): Grid {
       const r2 = nx * nx + ny * ny
 
       let baseChar = FILLER_CHAR
-      let baseAlpha = 0.004
+      let baseAlpha = 0.07
 
       if (r2 <= 1) {
         const nz = Math.sqrt(1 - r2)
@@ -70,7 +69,7 @@ function buildGrid(width: number, height: number): Grid {
         const char = RAMP[rampIndex]
         if (char !== ' ') {
           baseChar = char
-          baseAlpha = 0.035 + brightness * 0.25
+          baseAlpha = 0.12 + brightness * 0.78
         }
       }
 
@@ -186,10 +185,8 @@ export default function AsciiField() {
         for (let r = rowMin; r <= rowMax; r++) {
           for (let c = colMin; c <= colMax; c++) {
             const cell = grid.cells[r][c]
-            const rx = cell.x - mouse.x
-            const ry = cell.y - mouse.y
-            const dist = Math.hypot(rx, ry)
-            if (dist > INFLUENCE_RADIUS || dist < 0.01) continue
+            const dist = Math.hypot(cell.x - mouse.x, cell.y - mouse.y)
+            if (dist > INFLUENCE_RADIUS) continue
 
             const key = `${r}:${c}`
             let entry = active.get(key)
@@ -250,15 +247,7 @@ export default function AsciiField() {
   }, [])
 
   return (
-    <div
-      ref={sectionRef}
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-      style={{
-        maskImage: 'linear-gradient(to bottom, black 0%, black 55%, transparent 100%)',
-        WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 55%, transparent 100%)',
-      }}
-      aria-hidden="true"
-    >
+    <div ref={sectionRef} className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       <canvas ref={canvasRef} className="absolute inset-0" />
     </div>
   )
