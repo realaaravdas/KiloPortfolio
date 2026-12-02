@@ -1,14 +1,21 @@
 import { useEffect, useRef } from 'react'
 
-// A few hexagonal spider webs — six straight spokes radiating from a
-// center, crossed by nested hexagon rings — sit mostly dormant in the
-// hero section. Wherever the cursor passes near a strand, it bulges and
-// glows toward the cursor — the strand doesn't move to the cursor, it
-// leans toward it — then eases back to its resting shape once the cursor
-// moves away.
-const WEB_COUNT = 3
-const SPOKE_COUNT = 6
-const RING_COUNT = 5
+// A field of hexagonal "tesseract" motifs — an outer hexagon and a
+// smaller, rotated inner hexagon joined corner-to-corner, the same way a
+// hypercube is drawn as two cubes connected by their vertices — scattered
+// across the whole hero section, mostly dormant. Each motif is jittered
+// and rotated independently and some connectors are left out, so it reads
+// as loose and abstract rather than a rigid grid. Wherever the cursor
+// passes near a strand, it bulges and glows toward the cursor — the
+// strand doesn't move to the cursor, it leans toward it — then eases back
+// to its resting shape once the cursor moves away.
+const MOTIF_SPACING = 230
+const OUTER_RADIUS = 80
+const INNER_RADIUS = 34
+const INNER_ROTATION = Math.PI / 6 // 30°, the classic nested-cube offset
+const CENTER_JITTER = 0.3 // fraction of spacing a motif may drift off-grid
+const MOTIF_SKIP_PROBABILITY = 0.22
+const CONNECTOR_KEEP_PROBABILITY = 0.7
 const SAMPLES_PER_EDGE = 12
 const INFLUENCE_RADIUS = 260
 const MAX_BULGE = 70
@@ -38,45 +45,50 @@ function subdivide(a: Vec, b: Vec, samples: number): Vec[] {
   return pts
 }
 
+// Flat-top hex grid, used only to space out motif centers (not drawn
+// itself): columns step 1.5*spacing, rows step sqrt(3)*spacing, with odd
+// columns dropped half a row to interlock.
+const GRID_DX = MOTIF_SPACING * 1.5
+const GRID_DY = MOTIF_SPACING * Math.sqrt(3)
+
+function hexVertex(center: Vec, radius: number, rotation: number, i: number): Vec {
+  const angle = rotation + (Math.PI / 3) * i
+  return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius }
+}
+
+function addEdge(traces: Trace[], a: Vec, b: Vec) {
+  const pts = subdivide(a, b, SAMPLES_PER_EDGE)
+  pts.push(b)
+  traces.push({ points: pts.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })) })
+}
+
 function buildTraces(width: number, height: number): Trace[] {
   const traces: Trace[] = []
-  const toPoints = (verts: Vec[]) => ({
-    points: verts.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })),
-  })
 
-  for (let w = 0; w < WEB_COUNT; w++) {
-    const center: Vec = { x: width * (0.08 + Math.random() * 0.78), y: height * (0.1 + Math.random() * 0.75) }
-    const maxRadius = Math.min(width, height) * (0.14 + Math.random() * 0.12)
-    const rotation = Math.random() * Math.PI * 2
+  const cols = Math.ceil(width / GRID_DX) + 2
+  const rows = Math.ceil(height / GRID_DY) + 2
 
-    const angle = (spoke: number) => rotation + (spoke / SPOKE_COUNT) * Math.PI * 2
-    const nodeAt = (spoke: number, ring: number): Vec => {
-      const r = ((ring + 1) / RING_COUNT) * maxRadius
-      const a = angle(spoke)
-      return { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r }
-    }
+  for (let col = -1; col <= cols; col++) {
+    for (let row = -1; row <= rows; row++) {
+      if (Math.random() < MOTIF_SKIP_PROBABILITY) continue
 
-    // Spokes: straight lines from the center out through every ring.
-    for (let s = 0; s < SPOKE_COUNT; s++) {
-      const verts: Vec[] = []
-      let prev = center
-      for (let k = 0; k < RING_COUNT; k++) {
-        const next = nodeAt(s, k)
-        verts.push(...subdivide(prev, next, SAMPLES_PER_EDGE))
-        prev = next
+      const gridX = col * GRID_DX
+      const gridY = row * GRID_DY + (col % 2 !== 0 ? GRID_DY / 2 : 0)
+      const jitter = MOTIF_SPACING * CENTER_JITTER
+      const center: Vec = {
+        x: gridX + (Math.random() * 2 - 1) * jitter,
+        y: gridY + (Math.random() * 2 - 1) * jitter,
       }
-      verts.push(prev)
-      traces.push(toPoints(verts))
-    }
+      const rotation = Math.random() * Math.PI * 2
 
-    // Rings: closed hexagon loops connecting same-radius points across spokes.
-    for (let k = 0; k < RING_COUNT; k++) {
-      const verts: Vec[] = []
-      for (let s = 0; s < SPOKE_COUNT; s++) {
-        verts.push(...subdivide(nodeAt(s, k), nodeAt((s + 1) % SPOKE_COUNT, k), SAMPLES_PER_EDGE))
+      const outer = Array.from({ length: 6 }, (_, i) => hexVertex(center, OUTER_RADIUS, rotation, i))
+      const inner = Array.from({ length: 6 }, (_, i) => hexVertex(center, INNER_RADIUS, rotation + INNER_ROTATION, i))
+
+      for (let i = 0; i < 6; i++) {
+        addEdge(traces, outer[i], outer[(i + 1) % 6])
+        addEdge(traces, inner[i], inner[(i + 1) % 6])
+        if (Math.random() < CONNECTOR_KEEP_PROBABILITY) addEdge(traces, outer[i], inner[i])
       }
-      verts.push(nodeAt(0, k))
-      traces.push(toPoints(verts))
     }
   }
 
