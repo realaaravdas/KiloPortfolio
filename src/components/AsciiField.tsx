@@ -14,11 +14,10 @@ const FILLER_CHAR = '+'
 const RAMP = ' .:-=+*%@#' // dimmest to densest
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
 const GLOW_COLOR = '255 255 255'
-const INFLUENCE_RADIUS = 220
+const INFLUENCE_RADIUS = 120
 const PULL_STRENGTH = 0.85 // fraction of a point's distance to the cursor it gets pulled in by, at most
 const SPRING_RATE = 9 // higher = snappier response to the cursor
-const EVENT_HORIZON_RADIUS = 24
-const SPHERE_RADIUS_MULTIPLIER = 1.6 // relative to the profile photo's own radius
+const EVENT_HORIZON_RADIUS = 16
 const TRAIL_STEPS = [0.35, 0.65] // fractions along the pull path drawn as a fading streak
 
 type Cell = {
@@ -41,19 +40,20 @@ type ActiveCell = Cell & {
 
 type Grid = { cells: Cell[][]; cols: number; rows: number }
 
-type Focus = { x: number; y: number; radius: number }
-
-function buildGrid(width: number, height: number, focus: Focus): Grid {
+function buildGrid(width: number, height: number): Grid {
   const cols = Math.ceil(width / CELL_W)
   const rows = Math.ceil(height / CELL_H)
 
-  // Sphere centered on the profile photo, lit dead-on so its brightest
-  // point lands exactly there too.
-  const centerX = focus.x
-  const centerY = focus.y
-  const radius = focus.radius * SPHERE_RADIUS_MULTIPLIER
+  // Sphere placed off to one side, echoing the reference's asymmetric layout.
+  const centerX = width * 0.83
+  const centerY = height * 0.34
+  const radius = Math.min(width, height) * 0.36
 
-  const light = { x: 0, y: 0, z: 1 }
+  const light = { x: -0.5, y: -0.6, z: 0.7 }
+  const lightLen = Math.hypot(light.x, light.y, light.z)
+  light.x /= lightLen
+  light.y /= lightLen
+  light.z /= lightLen
 
   const cells: Cell[][] = []
   for (let row = 0; row < rows; row++) {
@@ -128,22 +128,9 @@ export default function AsciiField() {
 
     let width = 0
     let height = 0
-    let grid = buildGrid(1, 1, { x: 0, y: 0, radius: 1 })
+    let grid = buildGrid(1, 1)
     let mouse: { x: number; y: number } | null = null
     const active = new Map<string, ActiveCell>()
-
-    function measureFocus(rect: DOMRect): Focus {
-      const photo = section!.querySelector('#hero-photo')
-      if (photo) {
-        const photoRect = photo.getBoundingClientRect()
-        return {
-          x: photoRect.left + photoRect.width / 2 - rect.left,
-          y: photoRect.top + photoRect.height / 2 - rect.top,
-          radius: photoRect.width / 2,
-        }
-      }
-      return { x: rect.width * 0.83, y: rect.height * 0.34, radius: Math.min(rect.width, rect.height) * 0.14 }
-    }
 
     function resize() {
       const rect = section!.getBoundingClientRect()
@@ -161,7 +148,7 @@ export default function AsciiField() {
       baseCanvas.height = canvas!.height
       baseCtx!.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      grid = buildGrid(width, height, measureFocus(rect))
+      grid = buildGrid(width, height)
       active.clear()
       drawBase(baseCtx!, width, height, grid)
       ctx!.drawImage(baseCanvas, 0, 0, width, height)
@@ -170,14 +157,9 @@ export default function AsciiField() {
     resize()
     document.fonts?.ready.then(resize)
     window.addEventListener('resize', resize)
-    // The profile photo animates in (translate + fade); re-measure once it settles.
-    const settleTimer = window.setTimeout(resize, 1100)
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return () => {
-        window.removeEventListener('resize', resize)
-        window.clearTimeout(settleTimer)
-      }
+      return () => window.removeEventListener('resize', resize)
     }
 
     function handleMove(e: PointerEvent) {
@@ -256,18 +238,29 @@ export default function AsciiField() {
         // Erase this cell's dormant glyph before drawing it warped elsewhere.
         ctx!.clearRect(cell.x - CELL_W / 2, cell.y - CELL_H / 2, CELL_W, CELL_H)
 
+        const warpedX = cell.x + cell.dx
+        const warpedY = cell.y + cell.dy
+        // Anything pulled inside the void gets swallowed, not drawn — the
+        // void itself must stay perfectly black, with nothing peeking out.
+        const swallowed = mouse !== null && Math.hypot(warpedX - mouse.x, warpedY - mouse.y) < EVENT_HORIZON_RADIUS
+        if (swallowed) continue
+
         const glow = Math.min(1, cell.glow)
         const color = mixColor(TRACE_COLOR, GLOW_COLOR, glow * 0.7)
         const alpha = Math.min(1, cell.baseAlpha + glow * 0.6)
         ctx!.fillStyle = `rgb(${color} / ${Math.round(alpha * 100)}%)`
-        ctx!.fillText(cell.baseChar, cell.x + cell.dx, cell.y + cell.dy)
+        ctx!.fillText(cell.baseChar, warpedX, warpedY)
 
-        // A fading streak back along the pull path sells the "sucked in" motion.
+        // A fading streak back along the pull path sells the "sucked in" motion,
+        // but only the part of it that's still outside the void.
         if (glow > 0.08) {
           for (const t of TRAIL_STEPS) {
+            const trailX = cell.x + cell.dx * t
+            const trailY = cell.y + cell.dy * t
+            if (mouse !== null && Math.hypot(trailX - mouse.x, trailY - mouse.y) < EVENT_HORIZON_RADIUS) continue
             const trailAlpha = alpha * (1 - t) * 0.5
             ctx!.fillStyle = `rgb(${color} / ${Math.round(trailAlpha * 100)}%)`
-            ctx!.fillText(cell.baseChar, cell.x + cell.dx * t, cell.y + cell.dy * t)
+            ctx!.fillText(cell.baseChar, trailX, trailY)
           }
         }
       }
@@ -286,7 +279,6 @@ export default function AsciiField() {
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerout', handleLeave)
-      window.clearTimeout(settleTimer)
       cancelAnimationFrame(raf)
     }
   }, [])

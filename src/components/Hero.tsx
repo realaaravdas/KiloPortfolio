@@ -32,7 +32,6 @@ export default function Hero() {
 
           <Reveal delay={80} className="shrink-0">
             <div
-              id="hero-photo"
               data-cursor-hover
               className="h-36 w-36 sm:h-48 sm:w-48 lg:h-56 lg:w-56 rounded-full overflow-hidden border-2 border-accent/40 shadow-[0_0_60px_var(--color-accent-soft)]"
             >
