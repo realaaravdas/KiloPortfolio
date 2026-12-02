@@ -1,7 +1,7 @@
 export const profile = {
   name: 'Aarav Das',
   role: 'Robotics Engineer & Software Developer',
-  location: 'Santa Cruz, CA',
+  location: 'Los Altos, CA',
   email: 'realaaravdas@gmail.com',
   github: 'https://github.com/realaaravdas',
   githubHandle: 'realaaravdas',
