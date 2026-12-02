@@ -12,7 +12,7 @@ export const profile = {
 
 export const stats = [
   { label: 'Years on FRC Code Team', value: '4+' },
-  { label: 'Personal Projects', value: '9' },
+  { label: 'Personal Projects', value: '10' },
   { label: 'Internship', value: 'CurieTech AI' },
   { label: 'Published Paper', value: '1' },
 ]
@@ -129,6 +129,21 @@ export const projects: Project[] = [
     tags: ['Rust', 'Tauri', 'Local LLM', 'PDF Processing', 'Desktop App'],
     featured: true,
     link: { label: 'Project site', href: 'https://realaaravdas.github.io/fyrno7/' },
+  },
+  {
+    title: 'Wikinova',
+    period: 'Personal Project',
+    description:
+      'An interactive 3D map of Wikipedia — type any topic and watch it build a live, growing map of every related topic and person, drawn as stars connected by weighted links you can expand, read, and export.',
+    bullets: [
+      "Built a Go backend (single static binary, embedded front-end) that recursively crawls Wikipedia's API and streams the growing map to the client as an NDJSON stream, so results appear live as the crawl runs.",
+      '3D graph rendered with three.js over WebGPU, with an automatic WebGL2 fallback; star size encodes notability (page views, language count, article length), distance encodes relevance to the root topic, and line weight encodes link strength.',
+      'Also compiles the same Go crawler to WebAssembly for a fully static, serverless build — every visitor queries Wikipedia straight from their own browser and caches responses locally in IndexedDB, so it deploys anywhere with no server at all.',
+      'Supports 12 language editions, a built-in article reader with in-page navigation, topic expansion by double-click, and image/data export with shareable links.',
+    ],
+    tags: ['Go', 'WebAssembly', 'three.js', 'WebGPU', 'Data Visualization'],
+    featured: true,
+    link: { label: 'Project site', href: 'https://wikinova-34g.pages.dev/' },
   },
   {
     title: 'Code-to-CAD Generator',
