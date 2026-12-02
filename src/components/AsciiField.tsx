@@ -17,7 +17,8 @@ const GLOW_COLOR = '255 255 255'
 const INFLUENCE_RADIUS = 220
 const PULL_STRENGTH = 0.85 // fraction of a point's distance to the cursor it gets pulled in by, at most
 const SPRING_RATE = 9 // higher = snappier response to the cursor
-const EVENT_HORIZON_RADIUS = 14
+const EVENT_HORIZON_RADIUS = 24
+const SPHERE_RADIUS_MULTIPLIER = 1.6 // relative to the profile photo's own radius
 const TRAIL_STEPS = [0.35, 0.65] // fractions along the pull path drawn as a fading streak
 
 type Cell = {
@@ -40,20 +41,19 @@ type ActiveCell = Cell & {
 
 type Grid = { cells: Cell[][]; cols: number; rows: number }
 
-function buildGrid(width: number, height: number): Grid {
+type Focus = { x: number; y: number; radius: number }
+
+function buildGrid(width: number, height: number, focus: Focus): Grid {
   const cols = Math.ceil(width / CELL_W)
   const rows = Math.ceil(height / CELL_H)
 
-  // Sphere placed off to one side, echoing the reference's asymmetric layout.
-  const centerX = width * 0.83
-  const centerY = height * 0.34
-  const radius = Math.min(width, height) * 0.36
+  // Sphere centered on the profile photo, lit dead-on so its brightest
+  // point lands exactly there too.
+  const centerX = focus.x
+  const centerY = focus.y
+  const radius = focus.radius * SPHERE_RADIUS_MULTIPLIER
 
-  const light = { x: -0.5, y: -0.6, z: 0.7 }
-  const lightLen = Math.hypot(light.x, light.y, light.z)
-  light.x /= lightLen
-  light.y /= lightLen
-  light.z /= lightLen
+  const light = { x: 0, y: 0, z: 1 }
 
   const cells: Cell[][] = []
   for (let row = 0; row < rows; row++) {
@@ -128,9 +128,22 @@ export default function AsciiField() {
 
     let width = 0
     let height = 0
-    let grid = buildGrid(1, 1)
+    let grid = buildGrid(1, 1, { x: 0, y: 0, radius: 1 })
     let mouse: { x: number; y: number } | null = null
     const active = new Map<string, ActiveCell>()
+
+    function measureFocus(rect: DOMRect): Focus {
+      const photo = section!.querySelector('#hero-photo')
+      if (photo) {
+        const photoRect = photo.getBoundingClientRect()
+        return {
+          x: photoRect.left + photoRect.width / 2 - rect.left,
+          y: photoRect.top + photoRect.height / 2 - rect.top,
+          radius: photoRect.width / 2,
+        }
+      }
+      return { x: rect.width * 0.83, y: rect.height * 0.34, radius: Math.min(rect.width, rect.height) * 0.14 }
+    }
 
     function resize() {
       const rect = section!.getBoundingClientRect()
@@ -148,7 +161,7 @@ export default function AsciiField() {
       baseCanvas.height = canvas!.height
       baseCtx!.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      grid = buildGrid(width, height)
+      grid = buildGrid(width, height, measureFocus(rect))
       active.clear()
       drawBase(baseCtx!, width, height, grid)
       ctx!.drawImage(baseCanvas, 0, 0, width, height)
@@ -157,9 +170,14 @@ export default function AsciiField() {
     resize()
     document.fonts?.ready.then(resize)
     window.addEventListener('resize', resize)
+    // The profile photo animates in (translate + fade); re-measure once it settles.
+    const settleTimer = window.setTimeout(resize, 1100)
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return () => window.removeEventListener('resize', resize)
+      return () => {
+        window.removeEventListener('resize', resize)
+        window.clearTimeout(settleTimer)
+      }
     }
 
     function handleMove(e: PointerEvent) {
@@ -268,6 +286,7 @@ export default function AsciiField() {
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerout', handleLeave)
+      window.clearTimeout(settleTimer)
       cancelAnimationFrame(raf)
     }
   }, [])
