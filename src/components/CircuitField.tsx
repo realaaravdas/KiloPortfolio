@@ -1,69 +1,57 @@
 import { useEffect, useRef } from 'react'
 
-// A dense field of small, full regular octagons (a truncated-square
-// tiling) covers the entire hero section, mostly dormant. Every octagon
-// stays pinned at its grid position — it never drifts — but the side
-// facing the cursor stretches outward toward it when the cursor passes
-// nearby, like it's reaching, then eases back once the cursor moves away.
-const CELL_SIZE = 46 // square cell the octagon is cut from — small, for a dense field
-const POSITION_JITTER = 0.05 // fraction of CELL_SIZE a cell may drift
-const INFLUENCE_RADIUS = 200
-const MAX_STRETCH = 26 // how far the near side may reach toward the cursor
-const SPRING_RATE = 9 // higher = snappier response to the cursor
+// A giant grid of horizontal and vertical lines spans the entire hero
+// section, mostly dormant. The cursor acts like a black hole: points
+// within its pull get rotated around it and drawn slightly closer to it
+// (gravitational lensing), with a glow that's strongest right at the
+// "event horizon" edge — then everything eases back once the cursor
+// moves away.
+const GRID_SPACING = 130 // giant cells
+const SAMPLE_STEP = 14 // distance between points along a line — finer = smoother warp
+const INFLUENCE_RADIUS = 280
+const PULL_STRENGTH = 0.5 // fraction of a point's distance to the cursor it gets pulled in by, at most
+const SWIRL_MAX = Math.PI / 2.5 // max rotation around the cursor, at the center of the field
+const SPRING_RATE = 8 // higher = snappier response to the cursor
 
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
 
 type Vec = { x: number; y: number }
 
-type OctVertex = {
-  base: Vec // fixed, ideal position — the octagon's shape never permanently changes
-  disp: Vec // current eased stretch displacement
+type TracePoint = {
+  base: Vec
+  disp: Vec // current eased displacement
   glow: number
 }
 
-type Octagon = { center: Vec; radius: number; verts: OctVertex[] }
+type Trace = { points: TracePoint[] }
 
-// A regular octagon is a square with each corner cut at c = side/(2+sqrt2).
-function buildOctagon(x0: number, y0: number, side: number): Octagon {
-  const c = side / (2 + Math.SQRT2)
-  const x1 = x0 + side
-  const y1 = y0 + side
-  const bases: Vec[] = [
-    { x: x0 + c, y: y0 },
-    { x: x1 - c, y: y0 },
-    { x: x1, y: y0 + c },
-    { x: x1, y: y1 - c },
-    { x: x1 - c, y: y1 },
-    { x: x0 + c, y: y1 },
-    { x: x0, y: y1 - c },
-    { x: x0, y: y0 + c },
-  ]
-  const center: Vec = { x: x0 + side / 2, y: y0 + side / 2 }
-  const radius = Math.hypot(bases[0].x - center.x, bases[0].y - center.y)
-  return { center, radius, verts: bases.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })) }
-}
+function buildTraces(width: number, height: number): Trace[] {
+  const traces: Trace[] = []
+  const margin = GRID_SPACING
 
-function buildOctagons(width: number, height: number): Octagon[] {
-  const octagons: Octagon[] = []
-  const cols = Math.ceil(width / CELL_SIZE) + 1
-  const rows = Math.ceil(height / CELL_SIZE) + 1
-  const jitter = CELL_SIZE * POSITION_JITTER
+  const toTrace = (points: Vec[]): Trace => ({
+    points: points.map((base) => ({ base, disp: { x: 0, y: 0 }, glow: 0 })),
+  })
 
-  for (let col = -1; col <= cols; col++) {
-    for (let row = -1; row <= rows; row++) {
-      const x0 = col * CELL_SIZE + (Math.random() * 2 - 1) * jitter
-      const y0 = row * CELL_SIZE + (Math.random() * 2 - 1) * jitter
-      octagons.push(buildOctagon(x0, y0, CELL_SIZE))
-    }
+  for (let x = -margin; x <= width + margin; x += GRID_SPACING) {
+    const pts: Vec[] = []
+    for (let y = -margin; y <= height + margin; y += SAMPLE_STEP) pts.push({ x, y })
+    traces.push(toTrace(pts))
   }
 
-  return octagons
+  for (let y = -margin; y <= height + margin; y += GRID_SPACING) {
+    const pts: Vec[] = []
+    for (let x = -margin; x <= width + margin; x += SAMPLE_STEP) pts.push({ x, y })
+    traces.push(toTrace(pts))
+  }
+
+  return traces
 }
 
 export default function CircuitField() {
   const sectionRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const octagonsRef = useRef<Octagon[]>([])
+  const tracesRef = useRef<Trace[]>([])
   const mouseRef = useRef<Vec | null>(null)
   const rafRef = useRef(0)
   const lastTimeRef = useRef(0)
@@ -86,7 +74,7 @@ export default function CircuitField() {
       canvas!.style.width = `${rect.width}px`
       canvas!.style.height = `${rect.height}px`
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
-      octagonsRef.current = buildOctagons(rect.width, rect.height)
+      tracesRef.current = buildTraces(rect.width, rect.height)
     }
 
     resize()
@@ -116,62 +104,65 @@ export default function CircuitField() {
       const w = canvas!.width / dpr
       const h = canvas!.height / dpr
       ctx!.clearRect(0, 0, w, h)
+      ctx!.lineCap = 'round'
       ctx!.lineJoin = 'round'
 
       const mouse = reducedMotionRef.current ? null : mouseRef.current
       const springT = 1 - Math.exp(-SPRING_RATE * dt)
 
-      for (const oct of octagonsRef.current) {
-        let dirX = 0
-        let dirY = 0
-        let falloff = 0
-        if (mouse) {
-          const dx = mouse.x - oct.center.x
-          const dy = mouse.y - oct.center.y
-          const dist = Math.hypot(dx, dy)
-          if (dist < INFLUENCE_RADIUS && dist > 0) {
-            falloff = Math.pow(1 - dist / INFLUENCE_RADIUS, 2)
-            dirX = dx / dist
-            dirY = dy / dist
+      for (const trace of tracesRef.current) {
+        const pts = trace.points
+
+        for (const p of pts) {
+          let targetX = p.base.x
+          let targetY = p.base.y
+          let targetGlow = 0
+
+          if (mouse) {
+            const rx = p.base.x - mouse.x
+            const ry = p.base.y - mouse.y
+            const dist = Math.hypot(rx, ry)
+            if (dist < INFLUENCE_RADIUS && dist > 0.01) {
+              const falloff = Math.pow(1 - dist / INFLUENCE_RADIUS, 2)
+              const angle = SWIRL_MAX * falloff
+              const sin = Math.sin(angle)
+              const cos = Math.cos(angle)
+              // Rotate the point's offset from the cursor (the swirl), then
+              // shrink it toward the cursor (the pull) — gravitational lensing.
+              const rotX = rx * cos - ry * sin
+              const rotY = rx * sin + ry * cos
+              const shrink = 1 - PULL_STRENGTH * falloff
+              targetX = mouse.x + rotX * shrink
+              targetY = mouse.y + rotY * shrink
+              targetGlow = falloff
+            }
           }
+
+          p.disp.x += (targetX - p.base.x - p.disp.x) * springT
+          p.disp.y += (targetY - p.base.y - p.disp.y) * springT
+          p.glow += (targetGlow - p.glow) * springT
         }
 
-        for (const v of oct.verts) {
-          const relX = v.base.x - oct.center.x
-          const relY = v.base.y - oct.center.y
-          // Only the side of the octagon facing the cursor reaches toward
-          // it; the far side has a negative "along" value and stays put.
-          const along = relX * dirX + relY * dirY
-          const reach = Math.max(0, along) / oct.radius
-
-          const targetX = dirX * MAX_STRETCH * falloff * reach
-          const targetY = dirY * MAX_STRETCH * falloff * reach
-          const targetGlow = falloff * (0.25 + 0.75 * reach)
-
-          v.disp.x += (targetX - v.disp.x) * springT
-          v.disp.y += (targetY - v.disp.y) * springT
-          v.glow += (targetGlow - v.glow) * springT
-        }
-
-        const pts = oct.verts.map((v) => ({ x: v.base.x + v.disp.x, y: v.base.y + v.disp.y }))
-
-        // Dormant outline, always faintly present.
-        ctx!.beginPath()
-        pts.forEach((p, i) => (i === 0 ? ctx!.moveTo(p.x, p.y) : ctx!.lineTo(p.x, p.y)))
-        ctx!.closePath()
+        // Dormant base line, always faintly present.
         ctx!.strokeStyle = `rgb(${TRACE_COLOR} / 7%)`
         ctx!.lineWidth = 1
-        ctx!.shadowBlur = 0
+        ctx!.beginPath()
+        pts.forEach((p, i) => {
+          const x = p.base.x + p.disp.x
+          const y = p.base.y + p.disp.y
+          if (i === 0) ctx!.moveTo(x, y)
+          else ctx!.lineTo(x, y)
+        })
         ctx!.stroke()
 
-        // Glowing overlay, strongest on the edges nearest the cursor.
+        // Glowing overlay only where the grid is currently warped.
         ctx!.shadowColor = `rgb(${TRACE_COLOR} / 70%)`
-        for (let i = 0; i < 8; i++) {
-          const a = oct.verts[i]
-          const b = oct.verts[(i + 1) % 8]
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i]
+          const b = pts[i + 1]
           const glow = (a.glow + b.glow) / 2
           if (glow < 0.04) continue
-          ctx!.shadowBlur = 6 * glow
+          ctx!.shadowBlur = 8 * glow
           ctx!.strokeStyle = `rgb(${TRACE_COLOR} / ${Math.round(Math.min(1, glow) * 85)}%)`
           ctx!.lineWidth = 1 + glow
           ctx!.beginPath()
