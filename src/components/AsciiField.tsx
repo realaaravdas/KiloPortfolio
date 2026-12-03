@@ -11,9 +11,19 @@ const CELL_H = 18
 const FILLER_CHAR = '+'
 const RAMP = ' .:-=+*%@#' // dimmest to densest
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
+const GREY_COLOR = '140 140 140'
 const INFLUENCE_RADIUS = 120
 const SPRING_RATE = 9 // higher = snappier response to the cursor
 const EVENT_HORIZON_RADIUS = 16
+
+// How far beyond the sphere's own edge (in sphere-radius units) the filler
+// field's brightened, less-grey halo extends before settling into the dim,
+// grey resting state used everywhere else.
+const HALO_RANGE = 2.2
+const FILLER_ALPHA_MIN = 0.025
+const FILLER_ALPHA_HALO_BONUS = 0.09
+const FILLER_GREY_MIN = 0.15
+const FILLER_GREY_RANGE = 0.65
 
 type Cell = {
   col: number
@@ -22,6 +32,7 @@ type Cell = {
   y: number
   baseChar: string
   baseAlpha: number
+  baseColor: string
 }
 
 type ActiveCell = Cell & {
@@ -30,6 +41,12 @@ type ActiveCell = Cell & {
 }
 
 type Grid = { cells: Cell[][]; cols: number; rows: number }
+
+function mixColor(from: string, to: string, t: number): string {
+  const a = from.split(' ').map(Number)
+  const b = to.split(' ').map(Number)
+  return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(' ')
+}
 
 function buildGrid(width: number, height: number): Grid {
   const cols = Math.ceil(width / CELL_W)
@@ -59,6 +76,7 @@ function buildGrid(width: number, height: number): Grid {
 
       let baseChar = FILLER_CHAR
       let baseAlpha = 0.07
+      let baseColor = TRACE_COLOR
 
       if (r2 <= 1) {
         const nz = Math.sqrt(1 - r2)
@@ -69,9 +87,16 @@ function buildGrid(width: number, height: number): Grid {
           baseChar = char
           baseAlpha = 0.12 + brightness * 0.78
         }
+      } else {
+        // Filler field outside the sphere: a bright, less-grey halo right at
+        // the sphere's edge, settling into a dim, grey resting state farther out.
+        const haloT = Math.max(0, Math.min(1, 1 - (Math.sqrt(r2) - 1) / HALO_RANGE))
+        baseAlpha = FILLER_ALPHA_MIN + haloT * FILLER_ALPHA_HALO_BONUS
+        const greyAmount = FILLER_GREY_MIN + (1 - haloT) * FILLER_GREY_RANGE
+        baseColor = mixColor(TRACE_COLOR, GREY_COLOR, greyAmount)
       }
 
-      rowCells.push({ col, row, x, y, baseChar, baseAlpha })
+      rowCells.push({ col, row, x, y, baseChar, baseAlpha, baseColor })
     }
     cells.push(rowCells)
   }
@@ -89,7 +114,7 @@ function drawBase(ctx: CanvasRenderingContext2D, width: number, height: number, 
   setFont(ctx)
   for (const row of grid.cells) {
     for (const cell of row) {
-      ctx.fillStyle = `rgb(${TRACE_COLOR} / ${Math.round(cell.baseAlpha * 100)}%)`
+      ctx.fillStyle = `rgb(${cell.baseColor} / ${Math.round(cell.baseAlpha * 100)}%)`
       ctx.fillText(cell.baseChar, cell.x, cell.y)
     }
   }
@@ -211,7 +236,7 @@ export default function AsciiField() {
         const glow = Math.min(1, cell.glow)
         const alpha = cell.baseAlpha * (1 - glow)
         if (alpha > 0.002) {
-          ctx!.fillStyle = `rgb(${TRACE_COLOR} / ${Math.round(alpha * 100)}%)`
+          ctx!.fillStyle = `rgb(${cell.baseColor} / ${Math.round(alpha * 100)}%)`
           ctx!.fillText(cell.baseChar, cell.x, cell.y)
         }
       }
