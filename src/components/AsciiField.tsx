@@ -25,6 +25,16 @@ const FILLER_ALPHA_HALO_BONUS = 0.1
 const FILLER_GREY_MIN = 0.35
 const FILLER_GREY_RANGE = 0.6
 
+// The headline/bio text and the CTA buttons sit in this region (roughly —
+// fixed fractions of the hero's own size, not measured from the DOM). The
+// filler field dims further there so it never fights with real text, with
+// a soft feather at the edges instead of a hard line.
+const TEXT_ZONE_RIGHT = 0.58
+const TEXT_ZONE_TOP = 0.16
+const TEXT_ZONE_BOTTOM = 0.64
+const TEXT_ZONE_FEATHER = 90
+const TEXT_ZONE_DIM_FLOOR = 0.12
+
 type Cell = {
   col: number
   row: number
@@ -96,6 +106,15 @@ function buildGrid(width: number, height: number): Grid {
         baseAlpha = FILLER_ALPHA_MIN + haloT * FILLER_ALPHA_HALO_BONUS
         const greyAmount = FILLER_GREY_MIN + (1 - haloT) * FILLER_GREY_RANGE
         baseColor = mixColor(TRACE_COLOR, GREY_COLOR, greyAmount)
+
+        // Dim further behind the text/button column, feathering out at its edges.
+        const zoneRight = width * TEXT_ZONE_RIGHT
+        const zoneTop = height * TEXT_ZONE_TOP
+        const zoneBottom = height * TEXT_ZONE_BOTTOM
+        const dx = x > zoneRight ? x - zoneRight : 0
+        const dy = y < zoneTop ? zoneTop - y : y > zoneBottom ? y - zoneBottom : 0
+        const textZoneT = Math.max(0, Math.min(1, Math.hypot(dx, dy) / TEXT_ZONE_FEATHER))
+        baseAlpha *= TEXT_ZONE_DIM_FLOOR + (1 - TEXT_ZONE_DIM_FLOOR) * textZoneT
       }
 
       rowCells.push({ col, row, x, y, baseChar, baseAlpha, baseColor })
