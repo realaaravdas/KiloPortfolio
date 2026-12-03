@@ -25,14 +25,12 @@ const FILLER_ALPHA_HALO_BONUS = 0.1
 const FILLER_GREY_MIN = 0.35
 const FILLER_GREY_RANGE = 0.6
 
-// The headline/bio text and the CTA buttons sit in this region (roughly —
-// fixed fractions of the hero's own size, not measured from the DOM). The
-// filler field dims further there so it never fights with real text, with
-// a soft feather at the edges instead of a hard line.
-const TEXT_ZONE_RIGHT = 0.58
-const TEXT_ZONE_TOP = 0.16
-const TEXT_ZONE_BOTTOM = 0.64
-const TEXT_ZONE_FEATHER = 90
+// The filler field dims out in a uniform band around the real, measured
+// bounding box of the headline/bio text and the CTA buttons — a small gap
+// (MARGIN) where it stays dim, then a feather where it eases back to normal,
+// the same distance on every side instead of a lopsided guessed rectangle.
+const TEXT_ZONE_MARGIN = 18
+const TEXT_ZONE_FEATHER = 55
 const TEXT_ZONE_DIM_FLOOR = 0.12
 
 type Cell = {
@@ -52,13 +50,15 @@ type ActiveCell = Cell & {
 
 type Grid = { cells: Cell[][]; cols: number; rows: number }
 
+type TextZone = { left: number; top: number; right: number; bottom: number }
+
 function mixColor(from: string, to: string, t: number): string {
   const a = from.split(' ').map(Number)
   const b = to.split(' ').map(Number)
   return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(' ')
 }
 
-function buildGrid(width: number, height: number): Grid {
+function buildGrid(width: number, height: number, textZone: TextZone): Grid {
   const cols = Math.ceil(width / CELL_W)
   const rows = Math.ceil(height / CELL_H)
 
@@ -106,16 +106,19 @@ function buildGrid(width: number, height: number): Grid {
         baseAlpha = FILLER_ALPHA_MIN + haloT * FILLER_ALPHA_HALO_BONUS
         const greyAmount = FILLER_GREY_MIN + (1 - haloT) * FILLER_GREY_RANGE
         baseColor = mixColor(TRACE_COLOR, GREY_COLOR, greyAmount)
-
-        // Dim further behind the text/button column, feathering out at its edges.
-        const zoneRight = width * TEXT_ZONE_RIGHT
-        const zoneTop = height * TEXT_ZONE_TOP
-        const zoneBottom = height * TEXT_ZONE_BOTTOM
-        const dx = x > zoneRight ? x - zoneRight : 0
-        const dy = y < zoneTop ? zoneTop - y : y > zoneBottom ? y - zoneBottom : 0
-        const textZoneT = Math.max(0, Math.min(1, Math.hypot(dx, dy) / TEXT_ZONE_FEATHER))
-        baseAlpha *= TEXT_ZONE_DIM_FLOOR + (1 - TEXT_ZONE_DIM_FLOOR) * textZoneT
       }
+
+      // Dim further around the text/buttons, the same margin on every side —
+      // applies to the sphere's own glyphs too, in case it overlaps the text
+      // column on a narrow viewport.
+      const zoneLeft = textZone.left - TEXT_ZONE_MARGIN
+      const zoneRight = textZone.right + TEXT_ZONE_MARGIN
+      const zoneTop = textZone.top - TEXT_ZONE_MARGIN
+      const zoneBottom = textZone.bottom + TEXT_ZONE_MARGIN
+      const dx = x < zoneLeft ? zoneLeft - x : x > zoneRight ? x - zoneRight : 0
+      const dy = y < zoneTop ? zoneTop - y : y > zoneBottom ? y - zoneBottom : 0
+      const textZoneT = Math.max(0, Math.min(1, Math.hypot(dx, dy) / TEXT_ZONE_FEATHER))
+      baseAlpha *= TEXT_ZONE_DIM_FLOOR + (1 - TEXT_ZONE_DIM_FLOOR) * textZoneT
 
       rowCells.push({ col, row, x, y, baseChar, baseAlpha, baseColor })
     }
@@ -159,9 +162,28 @@ export default function AsciiField() {
 
     let width = 0
     let height = 0
-    let grid = buildGrid(1, 1)
+    let grid = buildGrid(1, 1, { left: 0, top: 0, right: 0, bottom: 0 })
     let mouse: { x: number; y: number } | null = null
     const active = new Map<string, ActiveCell>()
+
+    function measureTextZone(rect: DOMRect): TextZone {
+      let left = Infinity
+      let top = Infinity
+      let right = -Infinity
+      let bottom = -Infinity
+      for (const id of ['#hero-text', '#hero-ctas']) {
+        // AsciiField's own wrapper only contains the canvas — the text and
+        // CTA blocks are siblings elsewhere in Hero, so search the document.
+        const el = document.querySelector(id)
+        if (!el) continue
+        const r = el.getBoundingClientRect()
+        left = Math.min(left, r.left - rect.left)
+        top = Math.min(top, r.top - rect.top)
+        right = Math.max(right, r.right - rect.left)
+        bottom = Math.max(bottom, r.bottom - rect.top)
+      }
+      return left === Infinity ? { left: 0, top: 0, right: 0, bottom: 0 } : { left, top, right, bottom }
+    }
 
     function resize() {
       const rect = section!.getBoundingClientRect()
@@ -179,7 +201,7 @@ export default function AsciiField() {
       baseCanvas.height = canvas!.height
       baseCtx!.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      grid = buildGrid(width, height)
+      grid = buildGrid(width, height, measureTextZone(rect))
       active.clear()
       drawBase(baseCtx!, width, height, grid)
       ctx!.drawImage(baseCanvas, 0, 0, width, height)

@@ -14,20 +14,22 @@ export default function Hero() {
 
       <div className="relative mx-auto max-w-6xl px-6 pt-24 pb-20 sm:pt-32 sm:pb-28">
         <div className="flex flex-col-reverse items-center gap-10 sm:flex-row sm:items-center sm:justify-between sm:gap-12">
-          <Reveal className="max-w-2xl">
-            <p className="font-mono text-sm text-accent mb-5">
-              $ whoami <span className="text-muted">— robotics + software</span>
-            </p>
+          <div id="hero-text">
+            <Reveal className="max-w-2xl">
+              <p className="font-mono text-sm text-accent mb-5">
+                $ whoami <span className="text-muted">— robotics + software</span>
+              </p>
 
-            <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.05] text-ink">
-              {profile.name}
-            </h1>
-            <p className="mt-4 font-display text-xl sm:text-2xl text-accent">{profile.role}</p>
+              <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.05] text-ink">
+                {profile.name}
+              </h1>
+              <p className="mt-4 font-display text-xl sm:text-2xl text-accent">{profile.role}</p>
 
-            <p className="mt-6 max-w-2xl text-muted text-base sm:text-lg leading-relaxed">
-              {profile.summary}
-            </p>
-          </Reveal>
+              <p className="mt-6 max-w-2xl text-muted text-base sm:text-lg leading-relaxed">
+                {profile.summary}
+              </p>
+            </Reveal>
+          </div>
 
           <Reveal delay={80} className="shrink-0">
             <div
@@ -45,17 +47,19 @@ export default function Hero() {
           </Reveal>
         </div>
 
-        <Reveal delay={180} className="mt-9 flex flex-wrap items-center gap-4">
-          <CtaLink href="#projects" icon={ArrowDown} solid>
-            View my work
-          </CtaLink>
-          <CtaLink href={`mailto:${profile.email}`} icon={Mail}>
-            Get in touch
-          </CtaLink>
-          <CtaLink href={profile.github} icon={GithubIcon}>
-            GitHub
-          </CtaLink>
-        </Reveal>
+        <div id="hero-ctas">
+          <Reveal delay={180} className="mt-9 flex flex-wrap items-center gap-4">
+            <CtaLink href="#projects" icon={ArrowDown} solid>
+              View my work
+            </CtaLink>
+            <CtaLink href={`mailto:${profile.email}`} icon={Mail}>
+              Get in touch
+            </CtaLink>
+            <CtaLink href={profile.github} icon={GithubIcon}>
+              GitHub
+            </CtaLink>
+          </Reveal>
+        </div>
 
         <Reveal
           delay={280}
