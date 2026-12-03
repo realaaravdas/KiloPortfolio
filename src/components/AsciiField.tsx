@@ -4,15 +4,13 @@ import { useEffect, useRef } from 'react'
 // "+" halftone everywhere, with a shaded sphere rendered into it purely by
 // picking a denser or sparser character per cell from a brightness ramp,
 // the same technique classic ASCII-art renders use. The field itself holds
-// still, but characters near the cursor brighten into a comet-like glow
-// (with a small solid void right at the point) that trails off after the
-// cursor moves on.
+// still, but characters near the cursor fade toward black into a comet-like
+// void that trails off after the cursor moves on.
 const CELL_W = 11
 const CELL_H = 18
 const FILLER_CHAR = '+'
 const RAMP = ' .:-=+*%@#' // dimmest to densest
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
-const GLOW_COLOR = '255 255 255'
 const INFLUENCE_RADIUS = 120
 const SPRING_RATE = 9 // higher = snappier response to the cursor
 const EVENT_HORIZON_RADIUS = 16
@@ -95,12 +93,6 @@ function drawBase(ctx: CanvasRenderingContext2D, width: number, height: number, 
       ctx.fillText(cell.baseChar, cell.x, cell.y)
     }
   }
-}
-
-function mixColor(from: string, to: string, t: number): string {
-  const a = from.split(' ').map(Number)
-  const b = to.split(' ').map(Number)
-  return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(' ')
 }
 
 export default function AsciiField() {
@@ -213,19 +205,15 @@ export default function AsciiField() {
           continue
         }
 
-        // Characters inside the void get swallowed, not drawn — it must stay
-        // perfectly black, with nothing peeking out.
-        const swallowed = mouse !== null && Math.hypot(cell.x - mouse.x, cell.y - mouse.y) < EVENT_HORIZON_RADIUS
-        if (swallowed) continue
-
-        // Erase the dormant glyph before redrawing it brighter.
+        // Erase the dormant glyph before redrawing it darker.
         ctx!.clearRect(cell.x - CELL_W / 2, cell.y - CELL_H / 2, CELL_W, CELL_H)
 
         const glow = Math.min(1, cell.glow)
-        const color = mixColor(TRACE_COLOR, GLOW_COLOR, glow * 0.7)
-        const alpha = Math.min(1, cell.baseAlpha + glow * 0.6)
-        ctx!.fillStyle = `rgb(${color} / ${Math.round(alpha * 100)}%)`
-        ctx!.fillText(cell.baseChar, cell.x, cell.y)
+        const alpha = cell.baseAlpha * (1 - glow)
+        if (alpha > 0.002) {
+          ctx!.fillStyle = `rgb(${TRACE_COLOR} / ${Math.round(alpha * 100)}%)`
+          ctx!.fillText(cell.baseChar, cell.x, cell.y)
+        }
       }
 
       if (mouse) {
