@@ -12,9 +12,9 @@ const FILLER_CHAR = '+'
 const RAMP = ' .:-=+*%@#' // dimmest to densest
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
 const GREY_COLOR = '140 140 140'
-const INFLUENCE_RADIUS = 190
+const INFLUENCE_RADIUS = 120
 const SPRING_RATE = 9 // higher = snappier response to the cursor
-const EVENT_HORIZON_RADIUS = 24
+const EVENT_HORIZON_RADIUS = 16
 
 // Characters that stand in for a glyph mid-transition, so edges read as a
 // signal breaking up rather than a clean, geometric line.
@@ -304,7 +304,7 @@ export default function AsciiField() {
               active.set(key, entry)
             }
 
-            entry.targetGlow = Math.pow(1 - dist / INFLUENCE_RADIUS, 1.3)
+            entry.targetGlow = Math.pow(1 - dist / INFLUENCE_RADIUS, 0.6)
           }
         }
       }
