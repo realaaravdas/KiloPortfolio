@@ -12,7 +12,7 @@ const FILLER_CHAR = '+'
 const RAMP = ' .:-=+*%@#' // dimmest to densest
 const TRACE_COLOR = '56 240 216' // matches --color-accent, as an r g b triplet
 const GREY_COLOR = '140 140 140'
-const INFLUENCE_RADIUS = 120
+const INFLUENCE_RADIUS = 85
 const SPRING_RATE = 9 // higher = snappier response to the cursor
 const EVENT_HORIZON_RADIUS = 16
 
@@ -24,21 +24,18 @@ const CORRUPT_CHARS = '01#%@*+=-:.'
 // field's brightened, less-grey halo extends before settling into the dim,
 // grey resting state used everywhere else.
 const HALO_RANGE = 0.5
-const FILLER_ALPHA_MIN = 0.2
-const FILLER_ALPHA_HALO_BONUS = 0.3
+const FILLER_ALPHA_MIN = 0.26
+const FILLER_ALPHA_HALO_BONUS = 0.35
 const FILLER_GREY_MIN = 0.3
 const FILLER_GREY_RANGE = 0.5
 
-// The filler field dims out in a uniform band around the real, measured
-// bounding box of each text/button block — a small gap (MARGIN) where it
-// stays dim, then a feather where it eases back to normal, the same
-// distance on every side instead of a lopsided guessed rectangle. The
-// feather needs enough room for the glitch band (below) to actually have
-// cells to work with, while the margin stays tight so it still hugs the
-// text instead of swallowing the empty space around it.
-const TEXT_ZONE_MARGIN = 12
-const TEXT_ZONE_FEATHER = 42
-const TEXT_ZONE_DIM_FLOOR = 0.1
+// Right against each text/button block (MARGIN) the field stays dim so
+// nothing fights with the real text, but that's now a light touch — the
+// bulk of the separation comes from corruption glitching through the
+// feather band instead of a heavy smooth fade.
+const TEXT_ZONE_MARGIN = 8
+const TEXT_ZONE_FEATHER = 48
+const TEXT_ZONE_DIM_FLOOR = 0.22
 
 // The whole field fades out toward the bottom of the hero, handing off to
 // the solid black of the rest of the page.
@@ -75,7 +72,7 @@ function mixColor(from: string, to: string, t: number): string {
 // value, so the edge reads as the signal breaking up rather than a clean
 // line or a tidy rounded curve.
 function glitch(t: number, smoothMul: number): { mul: number; char: string | null } {
-  const chance = 4 * t * (1 - t) * 0.65
+  const chance = 4 * t * (1 - t) * 0.85
   if (Math.random() < chance) {
     return {
       mul: Math.min(1, smoothMul * (0.25 + Math.random() * 1.5)),
@@ -304,7 +301,7 @@ export default function AsciiField() {
               active.set(key, entry)
             }
 
-            entry.targetGlow = Math.pow(1 - dist / INFLUENCE_RADIUS, 0.6)
+            entry.targetGlow = Math.pow(1 - dist / INFLUENCE_RADIUS, 0.4)
           }
         }
       }
