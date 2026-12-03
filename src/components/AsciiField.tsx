@@ -302,10 +302,6 @@ export default function AsciiField() {
         }
       }
 
-      // Reset to a clean slate before compositing the base layer — without
-      // this, blitting the same translucent base over itself every frame
-      // (instead of replacing it) compounds toward full opacity over time.
-      ctx!.clearRect(0, 0, width, height)
       ctx!.drawImage(baseCanvas, 0, 0, width, height)
       setFont(ctx!)
 
