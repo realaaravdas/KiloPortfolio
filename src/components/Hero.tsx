@@ -47,7 +47,7 @@ export default function Hero() {
           </Reveal>
         </div>
 
-        <div id="hero-ctas">
+        <div id="hero-ctas" className="w-fit">
           <Reveal delay={180} className="mt-9 flex flex-wrap items-center gap-4">
             <CtaLink href="#projects" icon={ArrowDown} solid>
               View my work
