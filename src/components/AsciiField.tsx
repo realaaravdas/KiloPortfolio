@@ -19,11 +19,11 @@ const EVENT_HORIZON_RADIUS = 16
 // How far beyond the sphere's own edge (in sphere-radius units) the filler
 // field's brightened, less-grey halo extends before settling into the dim,
 // grey resting state used everywhere else.
-const HALO_RANGE = 2.2
-const FILLER_ALPHA_MIN = 0.025
-const FILLER_ALPHA_HALO_BONUS = 0.09
-const FILLER_GREY_MIN = 0.15
-const FILLER_GREY_RANGE = 0.65
+const HALO_RANGE = 0.5
+const FILLER_ALPHA_MIN = 0.012
+const FILLER_ALPHA_HALO_BONUS = 0.1
+const FILLER_GREY_MIN = 0.35
+const FILLER_GREY_RANGE = 0.6
 
 type Cell = {
   col: number
