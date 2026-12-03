@@ -3,6 +3,7 @@ import SectionHeading from './SectionHeading'
 import Reveal from './Reveal'
 import Carousel from './Carousel'
 import { projects } from '../data/resume'
+import gitscrubBanner from '../assets/photos/gitscrub-banner.jpg'
 import rustRacerPoster from '../assets/photos/rust-racer-poster.jpg'
 import xnavBanner from '../assets/photos/xnav-banner.jpg'
 import fyrno7Banner from '../assets/photos/fyrno7-banner.jpg'
@@ -24,6 +25,11 @@ type ProjectMedia =
   | { type: 'carousel'; items: { src: string; alt: string }[] }
 
 const projectMedia: Record<string, ProjectMedia> = {
+  GitScrub: {
+    type: 'banner',
+    src: gitscrubBanner,
+    alt: 'GitScrub replaying a commit on the apple-style/novakit demo repo, with a flying author cursor and the waterfall timeline below',
+  },
   'Rust Racer': { type: 'video', src: '/videos/rust-racer.mp4', poster: rustRacerPoster },
   XNav: {
     type: 'banner',
@@ -96,17 +102,22 @@ export default function Projects() {
 
               <div className="flex items-start justify-between gap-3">
                 <h3 className="font-display text-lg font-semibold text-ink">{p.title}</h3>
-                {p.link && (
-                  <a
-                    href={p.link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-cursor-hover
-                    className="flex shrink-0 items-center gap-1 font-mono text-xs text-accent hover:underline"
-                  >
-                    {p.link.label}
-                    <ExternalLink size={12} />
-                  </a>
+                {p.links && p.links.length > 0 && (
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    {p.links.map((link) => (
+                      <a
+                        key={link.href}
+                        href={link.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-cursor-hover
+                        className="flex items-center gap-1 font-mono text-xs text-accent hover:underline"
+                      >
+                        {link.label}
+                        <ExternalLink size={12} />
+                      </a>
+                    ))}
+                  </div>
                 )}
               </div>
               <p className="mt-1 font-mono text-xs text-muted">{p.period}</p>

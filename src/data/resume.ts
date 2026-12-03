@@ -66,10 +66,30 @@ export type Project = {
   bullets: string[]
   tags: string[]
   featured?: boolean
-  link?: { label: string; href: string }
+  links?: { label: string; href: string }[]
 }
 
 export const projects: Project[] = [
+  {
+    title: 'GitScrub',
+    period: 'Personal Project',
+    description:
+      'A 100% Go (compiled to WebAssembly), serverless web app that replays any public Git repository\'s commit history in real time — flying Google-Docs-style simulated author cursors over the code, timed on a Chrome DevTools–inspired waterfall.',
+    bullets: [
+      'Written entirely in Go (GOOS=js GOARCH=wasm) with zero backend servers — repository data is fetched directly from the public GitHub and GitLab CORS-enabled APIs straight from the browser.',
+      'Accepts any GitHub/GitLab web URL, HTTPS .git clone link, SSH git@ link, or owner/repo shorthand, plus a built-in multi-author interactive demo repo.',
+      'Compiles unified diffs into character-level cursor movements, insertions, and deletions, rendered as smooth spring-eased multiplayer cursors with fading line highlights.',
+      'Built a HiDPI Canvas DevTools-style waterfall timeline with stacked color-coded edit bars, draggable range-selection handles, a scrubbable playhead, hover tooltips, and a filterable Name/Status/Type/Initiator/Size/Waterfall table.',
+      'Apple-inspired UI with SF Pro/SF Mono typography, frosted-glass surfaces, Light & Dark modes, and keyboard shortcuts for playback and repo switching.',
+      'Builds into a fully static dist/ directory and deploys to Cloudflare Pages with no backend infrastructure.',
+    ],
+    tags: ['Go', 'WebAssembly', 'Git', 'Canvas', 'Serverless', 'Cloudflare Pages'],
+    featured: true,
+    links: [
+      { label: 'Live site', href: 'https://gitscrub.pages.dev/' },
+      { label: 'GitHub', href: 'https://github.com/realaaravdas/GitScrub' },
+    ],
+  },
   {
     title: 'Rust Racer',
     period: 'Personal Project',
@@ -112,7 +132,7 @@ export const projects: Project[] = [
     ],
     tags: ['Rust', 'Tauri', 'Local LLM', 'Multi-Agent Systems', 'SQLite', 'Desktop App'],
     featured: true,
-    link: { label: 'Project site', href: 'https://realaaravdas.github.io/elenchia/' },
+    links: [{ label: 'Project site', href: 'https://realaaravdas.github.io/elenchia/' }],
   },
   {
     title: 'fyrno7',
@@ -128,7 +148,7 @@ export const projects: Project[] = [
     ],
     tags: ['Rust', 'Tauri', 'Local LLM', 'PDF Processing', 'Desktop App'],
     featured: true,
-    link: { label: 'Project site', href: 'https://realaaravdas.github.io/fyrno7/' },
+    links: [{ label: 'Project site', href: 'https://realaaravdas.github.io/fyrno7/' }],
   },
   {
     title: 'Wikinova',
@@ -143,7 +163,7 @@ export const projects: Project[] = [
     ],
     tags: ['Go', 'WebAssembly', 'three.js', 'WebGPU', 'Data Visualization'],
     featured: true,
-    link: { label: 'Project site', href: 'https://wikinova-34g.pages.dev/' },
+    links: [{ label: 'Project site', href: 'https://wikinova-34g.pages.dev/' }],
   },
   {
     title: 'Code-to-CAD Generator',
