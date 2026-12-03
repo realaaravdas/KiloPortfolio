@@ -24,8 +24,8 @@ const CORRUPT_CHARS = '01#%@*+=-:.'
 // field's brightened, less-grey halo extends before settling into the dim,
 // grey resting state used everywhere else.
 const HALO_RANGE = 0.5
-const FILLER_ALPHA_MIN = 0.012
-const FILLER_ALPHA_HALO_BONUS = 0.1
+const FILLER_ALPHA_MIN = 0.05
+const FILLER_ALPHA_HALO_BONUS = 0.22
 const FILLER_GREY_MIN = 0.35
 const FILLER_GREY_RANGE = 0.6
 
@@ -150,18 +150,22 @@ function buildGrid(width: number, height: number, textZones: TextZone[]): Grid {
         const dy = y < zoneTop ? zoneTop - y : y > zoneBottom ? y - zoneBottom : 0
         textZoneT = Math.min(textZoneT, Math.max(0, Math.min(1, Math.hypot(dx, dy) / TEXT_ZONE_FEATHER)))
       }
-      const textGlitch = glitch(textZoneT, TEXT_ZONE_DIM_FLOOR + (1 - TEXT_ZONE_DIM_FLOOR) * textZoneT)
-      baseAlpha *= textGlitch.mul
-      if (textGlitch.char) baseChar = textGlitch.char
-
-      // Fade the whole field out toward the bottom of the hero, corrupting
-      // through the transition as it hands off to the page's own black.
+      // Fade the whole field out toward the bottom of the hero too, handing
+      // off to the page's own black.
       const bottomStart = height * BOTTOM_FADE_START
       const bottomEnd = height * BOTTOM_FADE_END
       const bottomT = 1 - Math.max(0, Math.min(1, (y - bottomStart) / (bottomEnd - bottomStart)))
-      const bottomGlitch = glitch(bottomT, bottomT)
-      baseAlpha *= bottomGlitch.mul
-      if (bottomGlitch.char) baseChar = bottomGlitch.char
+
+      // Combine both fades into one glitch roll, using whichever wants the
+      // cell more suppressed — a cell deep inside a text zone (t=0) always
+      // stays clean and fully dim, even if the bottom fade's own transition
+      // would otherwise be mid-glitch there, so the two effects can't add
+      // back the brightness the other one is trying to remove.
+      const combinedT = Math.min(textZoneT, bottomT)
+      const smoothMul = (TEXT_ZONE_DIM_FLOOR + (1 - TEXT_ZONE_DIM_FLOOR) * textZoneT) * bottomT
+      const fadeGlitch = glitch(combinedT, smoothMul)
+      baseAlpha *= fadeGlitch.mul
+      if (fadeGlitch.char) baseChar = fadeGlitch.char
 
       rowCells.push({ col, row, x, y, baseChar, baseAlpha, baseColor })
     }
@@ -302,6 +306,10 @@ export default function AsciiField() {
         }
       }
 
+      // Reset to a clean slate before compositing the base layer — without
+      // this, blitting the same translucent base over itself every frame
+      // (instead of replacing it) compounds toward full opacity over time.
+      ctx!.clearRect(0, 0, width, height)
       ctx!.drawImage(baseCanvas, 0, 0, width, height)
       setFont(ctx!)
 
