@@ -16,6 +16,10 @@ const INFLUENCE_RADIUS = 120
 const SPRING_RATE = 9 // higher = snappier response to the cursor
 const EVENT_HORIZON_RADIUS = 16
 
+// Characters that stand in for a glyph mid-transition, so edges read as a
+// signal breaking up rather than a clean, geometric line.
+const CORRUPT_CHARS = '01#%@*+=-:.'
+
 // How far beyond the sphere's own edge (in sphere-radius units) the filler
 // field's brightened, less-grey halo extends before settling into the dim,
 // grey resting state used everywhere else.
@@ -26,12 +30,17 @@ const FILLER_GREY_MIN = 0.35
 const FILLER_GREY_RANGE = 0.6
 
 // The filler field dims out in a uniform band around the real, measured
-// bounding box of the headline/bio text and the CTA buttons — a small gap
-// (MARGIN) where it stays dim, then a feather where it eases back to normal,
-// the same distance on every side instead of a lopsided guessed rectangle.
+// bounding box of each text/button block — a small gap (MARGIN) where it
+// stays dim, then a feather where it eases back to normal, the same
+// distance on every side instead of a lopsided guessed rectangle.
 const TEXT_ZONE_MARGIN = 18
-const TEXT_ZONE_FEATHER = 55
-const TEXT_ZONE_DIM_FLOOR = 0.12
+const TEXT_ZONE_FEATHER = 60
+const TEXT_ZONE_DIM_FLOOR = 0.1
+
+// The whole field fades out toward the bottom of the hero, handing off to
+// the solid black of the rest of the page.
+const BOTTOM_FADE_START = 0.6 // fraction of hero height where the fade begins
+const BOTTOM_FADE_END = 1.02
 
 type Cell = {
   col: number
@@ -58,7 +67,22 @@ function mixColor(from: string, to: string, t: number): string {
   return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(' ')
 }
 
-function buildGrid(width: number, height: number, textZone: TextZone): Grid {
+// Applies a transition's alpha, but mid-fade (t away from both 0 and 1) it
+// randomly swaps in a different alpha and character instead of the smooth
+// value, so the edge reads as the signal breaking up rather than a clean
+// line or a tidy rounded curve.
+function glitch(t: number, smoothMul: number): { mul: number; char: string | null } {
+  const chance = 4 * t * (1 - t) * 0.65
+  if (Math.random() < chance) {
+    return {
+      mul: Math.min(1, smoothMul * (0.25 + Math.random() * 1.5)),
+      char: CORRUPT_CHARS[Math.floor(Math.random() * CORRUPT_CHARS.length)],
+    }
+  }
+  return { mul: smoothMul, char: null }
+}
+
+function buildGrid(width: number, height: number, textZones: TextZone[]): Grid {
   const cols = Math.ceil(width / CELL_W)
   const rows = Math.ceil(height / CELL_H)
 
@@ -101,24 +125,43 @@ function buildGrid(width: number, height: number, textZone: TextZone): Grid {
         }
       } else {
         // Filler field outside the sphere: a bright, less-grey halo right at
-        // the sphere's edge, settling into a dim, grey resting state farther out.
+        // the sphere's edge, settling into a dim, grey resting state farther
+        // out — corrupting through the transition instead of a clean line.
         const haloT = Math.max(0, Math.min(1, 1 - (Math.sqrt(r2) - 1) / HALO_RANGE))
-        baseAlpha = FILLER_ALPHA_MIN + haloT * FILLER_ALPHA_HALO_BONUS
+        const haloGlitch = glitch(haloT, FILLER_ALPHA_MIN + haloT * FILLER_ALPHA_HALO_BONUS)
+        baseAlpha = haloGlitch.mul
+        if (haloGlitch.char) baseChar = haloGlitch.char
         const greyAmount = FILLER_GREY_MIN + (1 - haloT) * FILLER_GREY_RANGE
         baseColor = mixColor(TRACE_COLOR, GREY_COLOR, greyAmount)
       }
 
-      // Dim further around the text/buttons, the same margin on every side —
-      // applies to the sphere's own glyphs too, in case it overlaps the text
-      // column on a narrow viewport.
-      const zoneLeft = textZone.left - TEXT_ZONE_MARGIN
-      const zoneRight = textZone.right + TEXT_ZONE_MARGIN
-      const zoneTop = textZone.top - TEXT_ZONE_MARGIN
-      const zoneBottom = textZone.bottom + TEXT_ZONE_MARGIN
-      const dx = x < zoneLeft ? zoneLeft - x : x > zoneRight ? x - zoneRight : 0
-      const dy = y < zoneTop ? zoneTop - y : y > zoneBottom ? y - zoneBottom : 0
-      const textZoneT = Math.max(0, Math.min(1, Math.hypot(dx, dy) / TEXT_ZONE_FEATHER))
-      baseAlpha *= TEXT_ZONE_DIM_FLOOR + (1 - TEXT_ZONE_DIM_FLOOR) * textZoneT
+      // Dim further around each text/button block, the same margin on every
+      // side — the nearest zone wins, so the stats row (which is wider)
+      // doesn't drag the headline's own zone out with it. Applies to the
+      // sphere's own glyphs too, in case it overlaps a text block on a
+      // narrow viewport.
+      let textZoneT = 1
+      for (const zone of textZones) {
+        const zoneLeft = zone.left - TEXT_ZONE_MARGIN
+        const zoneRight = zone.right + TEXT_ZONE_MARGIN
+        const zoneTop = zone.top - TEXT_ZONE_MARGIN
+        const zoneBottom = zone.bottom + TEXT_ZONE_MARGIN
+        const dx = x < zoneLeft ? zoneLeft - x : x > zoneRight ? x - zoneRight : 0
+        const dy = y < zoneTop ? zoneTop - y : y > zoneBottom ? y - zoneBottom : 0
+        textZoneT = Math.min(textZoneT, Math.max(0, Math.min(1, Math.hypot(dx, dy) / TEXT_ZONE_FEATHER)))
+      }
+      const textGlitch = glitch(textZoneT, TEXT_ZONE_DIM_FLOOR + (1 - TEXT_ZONE_DIM_FLOOR) * textZoneT)
+      baseAlpha *= textGlitch.mul
+      if (textGlitch.char) baseChar = textGlitch.char
+
+      // Fade the whole field out toward the bottom of the hero, corrupting
+      // through the transition as it hands off to the page's own black.
+      const bottomStart = height * BOTTOM_FADE_START
+      const bottomEnd = height * BOTTOM_FADE_END
+      const bottomT = 1 - Math.max(0, Math.min(1, (y - bottomStart) / (bottomEnd - bottomStart)))
+      const bottomGlitch = glitch(bottomT, bottomT)
+      baseAlpha *= bottomGlitch.mul
+      if (bottomGlitch.char) baseChar = bottomGlitch.char
 
       rowCells.push({ col, row, x, y, baseChar, baseAlpha, baseColor })
     }
@@ -162,27 +205,26 @@ export default function AsciiField() {
 
     let width = 0
     let height = 0
-    let grid = buildGrid(1, 1, { left: 0, top: 0, right: 0, bottom: 0 })
+    let grid = buildGrid(1, 1, [])
     let mouse: { x: number; y: number } | null = null
     const active = new Map<string, ActiveCell>()
 
-    function measureTextZone(rect: DOMRect): TextZone {
-      let left = Infinity
-      let top = Infinity
-      let right = -Infinity
-      let bottom = -Infinity
-      for (const id of ['#hero-text', '#hero-ctas']) {
+    function measureTextZones(rect: DOMRect): TextZone[] {
+      const zones: TextZone[] = []
+      for (const id of ['#hero-text', '#hero-ctas', '#hero-stats']) {
         // AsciiField's own wrapper only contains the canvas — the text and
-        // CTA blocks are siblings elsewhere in Hero, so search the document.
+        // button blocks are siblings elsewhere in Hero, so search the document.
         const el = document.querySelector(id)
         if (!el) continue
         const r = el.getBoundingClientRect()
-        left = Math.min(left, r.left - rect.left)
-        top = Math.min(top, r.top - rect.top)
-        right = Math.max(right, r.right - rect.left)
-        bottom = Math.max(bottom, r.bottom - rect.top)
+        zones.push({
+          left: r.left - rect.left,
+          top: r.top - rect.top,
+          right: r.right - rect.left,
+          bottom: r.bottom - rect.top,
+        })
       }
-      return left === Infinity ? { left: 0, top: 0, right: 0, bottom: 0 } : { left, top, right, bottom }
+      return zones
     }
 
     function resize() {
@@ -201,7 +243,7 @@ export default function AsciiField() {
       baseCanvas.height = canvas!.height
       baseCtx!.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      grid = buildGrid(width, height, measureTextZone(rect))
+      grid = buildGrid(width, height, measureTextZones(rect))
       active.clear()
       drawBase(baseCtx!, width, height, grid)
       ctx!.drawImage(baseCanvas, 0, 0, width, height)

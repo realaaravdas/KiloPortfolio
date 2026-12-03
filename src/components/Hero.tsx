@@ -61,18 +61,20 @@ export default function Hero() {
           </Reveal>
         </div>
 
-        <Reveal
-          delay={280}
-          as="dl"
-          className="mt-16 grid grid-cols-2 sm:grid-cols-4 gap-6 border-t border-border pt-8"
-        >
-          {stats.map((s) => (
-            <div key={s.label}>
-              <dt className="font-mono text-xs uppercase tracking-wider text-muted">{s.label}</dt>
-              <dd className="mt-1 font-display text-2xl font-semibold text-ink">{s.value}</dd>
-            </div>
-          ))}
-        </Reveal>
+        <div id="hero-stats">
+          <Reveal
+            delay={280}
+            as="dl"
+            className="mt-16 grid grid-cols-2 sm:grid-cols-4 gap-6 border-t border-border pt-8"
+          >
+            {stats.map((s) => (
+              <div key={s.label}>
+                <dt className="font-mono text-xs uppercase tracking-wider text-muted">{s.label}</dt>
+                <dd className="mt-1 font-display text-2xl font-semibold text-ink">{s.value}</dd>
+              </div>
+            ))}
+          </Reveal>
+        </div>
       </div>
     </section>
   )
