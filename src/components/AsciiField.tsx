@@ -53,8 +53,10 @@ function buildGrid(width: number, height: number): Grid {
   const rows = Math.ceil(height / CELL_H)
 
   // Sphere placed off to one side, echoing the reference's asymmetric layout.
+  // Shifted down so the bright spot (offset up-left by the light direction)
+  // lands on the profile photo instead of near the top of the hero.
   const centerX = width * 0.83
-  const centerY = height * 0.34
+  const centerY = height * 0.58
   const radius = Math.min(width, height) * 0.36
 
   const light = { x: -0.5, y: -0.6, z: 0.7 }
