@@ -24,7 +24,7 @@ const CORRUPT_CHARS = '01#%@*+=-:.'
 // field's brightened, less-grey halo extends before settling into the dim,
 // grey resting state used everywhere else.
 const HALO_RANGE = 0.5
-const FILLER_ALPHA_MIN = 0.05
+const FILLER_ALPHA_MIN = 0.11
 const FILLER_ALPHA_HALO_BONUS = 0.22
 const FILLER_GREY_MIN = 0.35
 const FILLER_GREY_RANGE = 0.6
@@ -32,9 +32,10 @@ const FILLER_GREY_RANGE = 0.6
 // The filler field dims out in a uniform band around the real, measured
 // bounding box of each text/button block — a small gap (MARGIN) where it
 // stays dim, then a feather where it eases back to normal, the same
-// distance on every side instead of a lopsided guessed rectangle.
-const TEXT_ZONE_MARGIN = 18
-const TEXT_ZONE_FEATHER = 60
+// distance on every side instead of a lopsided guessed rectangle. Kept
+// tight so it hugs the text instead of swallowing empty space around it.
+const TEXT_ZONE_MARGIN = 10
+const TEXT_ZONE_FEATHER = 26
 const TEXT_ZONE_DIM_FLOOR = 0.1
 
 // The whole field fades out toward the bottom of the hero, handing off to
